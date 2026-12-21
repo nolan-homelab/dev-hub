@@ -11,7 +11,7 @@ services:
       ASPNETCORE_URLS: http://+:8080
       DEV_HUB_STANDARDS_ROOT: /app/standards
       DevHub__WorkspacesRoot: /workspaces
-      Mcp__DllPath: /app/mcp/Hub.McpServer.dll
+      Mcp__DllPath: /app/Hub.McpServer.dll
     volumes:
       - ./standards:/app/standards:ro
       - ./workspaces:/workspaces:rw
@@ -27,4 +27,4 @@ services:
     depends_on:
       - hub-api
     ports:
-      - "127.0.0.1:4280:80"
+      - "4280:80"

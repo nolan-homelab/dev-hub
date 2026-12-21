@@ -1,0 +1,12 @@
+**/.git
+**/.gitignore
+**/.angular
+**/bin
+**/obj
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+!**/.env.example
+**/deploy.log
+**/.dev-hub
