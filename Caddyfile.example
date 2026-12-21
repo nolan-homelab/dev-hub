@@ -1,0 +1,11 @@
+# Copy to Caddyfile and customize, then run ./scripts/apply-caddy-config.sh
+# Do not commit machine-specific hostnames or LAN IPs.
+
+:80 {
+	reverse_proxy 127.0.0.1:4280
+}
+
+# your-host.your-tailnet.ts.net {
+# 	tls internal
+# 	reverse_proxy 127.0.0.1:4280
+# }

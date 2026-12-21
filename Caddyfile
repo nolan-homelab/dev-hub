@@ -1,0 +1,19 @@
+# Host Caddy → hub-web on 127.0.0.1:4280
+# Install: ./scripts/apply-caddy-config.sh
+#
+# LAN: http://<this-machine-lan-ip>/  (hub-web is not published on 0.0.0.0:4280)
+# Tailscale: enable the HTTPS block below with your MagicDNS name from `tailscale status`.
+# Public domain: add a site block and DNS A/AAAA + port forward 80/443 before enabling HTTPS.
+
+:80 {
+	reverse_proxy 127.0.0.1:4280
+}
+
+# your-host.your-tailnet.ts.net {
+# 	tls internal
+# 	reverse_proxy 127.0.0.1:4280
+# }
+
+# hub.example.com {
+# 	reverse_proxy 127.0.0.1:4280
+# }
