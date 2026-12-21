@@ -1,0 +1,142 @@
+<div class="min-h-screen bg-zinc-950 text-zinc-100">
+  <header class="flex items-center justify-between border-b border-zinc-800 bg-zinc-900/80 px-4 py-3">
+    <div>
+      <p class="text-xs uppercase tracking-[0.3em] text-emerald-500">Dev Hub</p>
+      <h1 class="text-lg font-semibold">Mission Control</h1>
+    </div>
+    <div class="flex items-center gap-3 text-sm">
+      <span class="rounded-full border border-zinc-800 px-3 py-1">
+        SignalR:
+        <span [class]="connectionState() === 'connected' ? 'text-emerald-500' : 'text-zinc-400'">
+          {{ connectionState() }}
+        </span>
+      </span>
+      <span class="rounded-full border border-zinc-800 px-3 py-1 text-zinc-300">
+        {{ selectedWorkspace()?.name ?? 'No workspace' }}
+      </span>
+    </div>
+  </header>
+
+  <main class="grid min-h-[calc(100vh-65px)] grid-cols-1 gap-4 p-4 xl:grid-cols-[280px_minmax(0,1fr)_320px]">
+    <aside class="rounded-xl border border-zinc-800 bg-zinc-900/80 p-4">
+      <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Workspaces</h2>
+      <div class="mb-6 space-y-2">
+        @for (workspace of workspaces(); track workspace.path) {
+          <button
+            type="button"
+            class="w-full rounded-lg border px-3 py-2 text-left text-sm transition"
+            [class]="selectedWorkspace()?.path === workspace.path
+              ? 'border-emerald-500 bg-zinc-950 text-zinc-100'
+              : 'border-zinc-800 bg-zinc-950/60 text-zinc-300 hover:border-zinc-700'"
+            (click)="selectWorkspace(workspace)"
+          >
+            <div class="font-medium">{{ workspace.name }}</div>
+            <div class="truncate text-xs text-zinc-500">{{ workspace.path }}</div>
+          </button>
+        } @empty {
+          <p class="text-sm text-zinc-500">No directories in /srv/dev-hub/workspaces.</p>
+        }
+      </div>
+
+      <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Pipelines</h2>
+      <div class="space-y-2">
+        @for (pipeline of pipelines; track pipeline.name) {
+          <button
+            type="button"
+            class="w-full rounded-lg border border-zinc-800 bg-zinc-950/60 p-3 text-left hover:border-emerald-500"
+            (click)="applyPipeline(pipeline)"
+          >
+            <div class="font-medium text-emerald-500">{{ pipeline.name }}</div>
+            <p class="mt-1 text-xs text-zinc-400">{{ pipeline.description }}</p>
+          </button>
+        }
+      </div>
+    </aside>
+
+    <section class="flex min-h-[480px] flex-col rounded-xl border border-zinc-800 bg-zinc-900/80 p-4">
+      <div class="mb-3 flex items-center justify-between gap-3">
+        <h2 class="text-sm font-semibold uppercase tracking-wide text-zinc-400">Task Workspace</h2>
+        <span class="text-xs text-zinc-500">{{ pipelineName() }}</span>
+      </div>
+
+      <textarea
+        class="mb-3 min-h-28 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm text-zinc-100 outline-none focus:border-emerald-500"
+        [ngModel]="prompt()"
+        (ngModelChange)="prompt.set($event)"
+        placeholder="Describe the task for the agent…"
+      ></textarea>
+
+      <div class="mb-4 flex flex-wrap gap-2">
+        @for (tool of tools(); track tool.name) {
+          <button
+            type="button"
+            class="rounded-full border px-3 py-1 text-xs"
+            [class]="tool.enabled
+              ? 'border-emerald-500 bg-emerald-500/10 text-emerald-500'
+              : 'border-zinc-800 text-zinc-500'"
+            (click)="toggleTool(tool.name)"
+          >
+            {{ tool.name }}
+          </button>
+        }
+      </div>
+
+      <button
+        type="button"
+        class="mb-4 rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-zinc-950 disabled:cursor-not-allowed disabled:opacity-40"
+        [disabled]="!canRun()"
+        (click)="runTask()"
+      >
+        {{ running() ? 'Running…' : 'Run Task' }}
+      </button>
+
+      <div class="flex-1 overflow-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs">
+        @for (entry of logs(); track entry.timestamp + entry.message) {
+          <div class="mb-2 border-b border-zinc-900 pb-2 last:border-0">
+            <div class="mb-1 flex gap-2 text-[10px] uppercase tracking-wide text-zinc-500">
+              <span>{{ entry.timestamp | date: 'HH:mm:ss' }}</span>
+              <span class="text-emerald-500">{{ entry.kind }}</span>
+              @if (entry.toolName) {
+                <span>{{ entry.toolName }}</span>
+              }
+            </div>
+            <pre class="whitespace-pre-wrap text-zinc-200">{{ entry.message }}</pre>
+          </div>
+        } @empty {
+          <p class="text-zinc-500">Live SignalR execution log will stream here.</p>
+        }
+      </div>
+    </section>
+
+    <aside class="rounded-xl border border-zinc-800 bg-zinc-900/80 p-4">
+      <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Verification</h2>
+      <div class="mb-4 rounded-lg border border-zinc-800 bg-zinc-950 p-3">
+        <div class="mb-2 flex items-center justify-between">
+          <span class="text-xs uppercase tracking-wide text-zinc-500">Build status</span>
+          <span
+            class="rounded-full px-2 py-1 text-xs font-semibold"
+            [class]="buildStatus() === 'PASSED' || buildStatus() === 'COMPLETE'
+              ? 'bg-emerald-500/15 text-emerald-500'
+              : buildStatus() === 'FAILED'
+                ? 'bg-red-500/15 text-red-400'
+                : 'bg-zinc-800 text-zinc-300'"
+          >
+            {{ buildStatus() }}
+          </span>
+        </div>
+        <p class="text-sm text-zinc-300">{{ buildDetail() }}</p>
+      </div>
+
+      <h2 class="mb-3 text-sm font-semibold uppercase tracking-wide text-zinc-400">Staged Git Diff</h2>
+      <pre class="mb-4 max-h-[420px] overflow-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 text-xs text-zinc-300">{{ diffPreview() }}</pre>
+
+      <button
+        type="button"
+        class="w-full rounded-lg border border-emerald-500 px-4 py-2 text-sm font-semibold text-emerald-500 hover:bg-emerald-500/10"
+        (click)="approveAndCommit()"
+      >
+        Approve & Commit
+      </button>
+    </aside>
+  </main>
+</div>
