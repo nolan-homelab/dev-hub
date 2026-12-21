@@ -9,6 +9,11 @@ echo "=== [$(date -u +"%Y-%m-%dT%H:%M:%SZ")] Starting deployment ==="
 
 cd "$APP_DIR"
 
+if [[ ! -f .env ]]; then
+  echo "Missing .env in $APP_DIR (need XAI_API_KEY and GITHUB_MODELS_TOKEN)." >&2
+  exit 1
+fi
+
 # 1. Fetch and reset strictly to origin/main
 git fetch origin main
 PREV_COMMIT=$(git rev-parse HEAD)
@@ -35,8 +40,9 @@ dotnet build src/DevHub.sln -c Release --nologo
 echo "Building Angular Mission Control..."
 (cd src/Hub.Web && npm ci --prefer-offline && npm run build)
 
-# 4. Restart live stack via Docker Compose (with automatic rollback on failure)
+# 4. Validate compose and restart live stack (rollback on failure)
 echo "Updating Docker Compose services..."
+docker compose config >/dev/null
 if ! docker compose up -d --build --remove-orphans; then
   echo "ERROR: Docker Compose failed! Rolling back to $PREV_COMMIT..."
   git reset --hard "$PREV_COMMIT"

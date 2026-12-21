@@ -22,26 +22,69 @@ export class MissionControl {
   readonly buildStatus = signal('IDLE');
   readonly buildDetail = signal('No verification run yet.');
   readonly diffPreview = signal('Select a workspace to load the staged Git diff.');
+  readonly phaseModelSummary = signal('Run Phase 2 to load model routing from 02-checklist.json');
+
   readonly tools = signal<McpToolChip[]>([
     { name: 'GetStandards', enabled: true },
     { name: 'VerifyBuild', enabled: true },
+    { name: 'Phase1_StartResearch', enabled: true },
+    { name: 'Phase2_OptimizeAndStage', enabled: true },
+    { name: 'Phase3_PlanSprints', enabled: true },
+    { name: 'Phase4_InitBranch', enabled: true },
+    { name: 'Phase5_ReviewPlanAndScaffold', enabled: true },
+    { name: 'Phase6_ExecuteSprint', enabled: true },
+    { name: 'Phase7_EndToEndVerify', enabled: true },
+    { name: 'Phase8_PrepareRelease', enabled: true },
   ]);
 
   readonly pipelines: PipelineCard[] = [
     {
-      name: 'Scaffold Feature',
-      description: 'Generate a feature that follows STACK.md.',
-      prompt: 'Scaffold the requested feature in this workspace using the Dev Hub standards.',
+      name: 'Phase 1: Research',
+      description: 'Conversational specify; writes 01-spec.md.',
+      recommendedModel: 'grok-4.7',
+      prompt: 'Trivial smoke feature: add a NOTES.md with project tips. Constitution: dotnet-service.',
     },
     {
-      name: 'UI Polish',
-      description: 'Tighten layout, spacing, and Mission Control styling.',
-      prompt: 'Polish the UI in this workspace using the Mission Control Tailwind tokens.',
+      name: 'Phase 2: Optimize & Stage',
+      description: 'Edge-case audit and 02-checklist.json.',
+      recommendedModel: 'grok-4.7',
+      prompt: 'Run optimize and stage for the current feature.',
     },
     {
-      name: 'Standards Audit',
-      description: 'Review the workspace against STACK.md.',
-      prompt: 'Audit this workspace against STACK.md and report every violation.',
+      name: 'Phase 3: Plan Sprints',
+      description: 'Generate 03-sprints.md.',
+      recommendedModel: 'grok-4.7',
+      prompt: 'Plan sprints for the current feature.',
+    },
+    {
+      name: 'Phase 4: Init Branch',
+      description: 'Clean tree, checkout branch, scaffold.',
+      recommendedModel: 'composer-2.5',
+      prompt: 'branch: development/001-smoke-notes',
+    },
+    {
+      name: 'Phase 5: Review Plan',
+      description: 'Reviewer + constitution vs sprint scaffold.',
+      recommendedModel: 'grok-4.7',
+      prompt: 'Review plan and scaffold for the current feature.',
+    },
+    {
+      name: 'Phase 6: Execute Sprint',
+      description: 'Implement sprint; verify build when prompted.',
+      recommendedModel: 'composer-2.5',
+      prompt: 'sprint 2 — implement NOTES.md. verify build after edits.',
+    },
+    {
+      name: 'Phase 7: E2E Verify',
+      description: 'Tests/linters and 07-e2e-report.md.',
+      recommendedModel: 'grok-4.7',
+      prompt: 'Run end-to-end verification.',
+    },
+    {
+      name: 'Phase 8: Prepare Release',
+      description: 'README + 08-pr-tldr.md; git add only.',
+      recommendedModel: 'composer-2.5',
+      prompt: 'Document NOTES.md smoke feature for PR.',
     },
   ];
 
@@ -62,11 +105,15 @@ export class MissionControl {
   selectWorkspace(workspace: WorkspaceInfo): void {
     this.selectedWorkspace.set(workspace);
     this.refreshDiff(workspace.path);
+    this.refreshPhaseRouting(workspace.path);
   }
 
   applyPipeline(pipeline: PipelineCard): void {
     this.pipelineName.set(pipeline.name);
     this.prompt.set(pipeline.prompt);
+    if (pipeline.recommendedModel) {
+      this.phaseModelSummary.set(`Card default model: ${pipeline.recommendedModel}`);
+    }
   }
 
   toggleTool(name: string): void {
@@ -103,6 +150,7 @@ export class MissionControl {
           this.buildStatus.set('COMPLETE');
           this.buildDetail.set('Agent run finished. Review the log and staged diff.');
           this.refreshDiff(workspace.path);
+          this.refreshPhaseRouting(workspace.path);
         },
         error: (error: { error?: { detail?: string; error?: string }; message?: string }) => {
           this.running.set(false);
@@ -160,6 +208,26 @@ export class MissionControl {
       },
       error: () => {
         this.diffPreview.set('Unable to load Git diff for this workspace.');
+      },
+    });
+  }
+
+  private refreshPhaseRouting(workspacePath: string): void {
+    this.api.getPhaseRouting(workspacePath).subscribe({
+      next: (routing) => {
+        if (!routing?.recommendedModel) {
+          this.phaseModelSummary.set('No 02-checklist.json yet (run Phase 2).');
+          return;
+        }
+
+        const summary = Object.entries(routing.recommendedModel)
+          .sort(([a], [b]) => Number(a) - Number(b))
+          .map(([phase, model]) => `P${phase}: ${model}`)
+          .join(' · ');
+        this.phaseModelSummary.set(summary);
+      },
+      error: () => {
+        this.phaseModelSummary.set('Unable to load phase routing.');
       },
     });
   }

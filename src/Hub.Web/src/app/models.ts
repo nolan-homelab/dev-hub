@@ -27,9 +27,16 @@ export interface PipelineCard {
   name: string;
   description: string;
   prompt: string;
+  recommendedModel?: string;
 }
 
 export interface McpToolChip {
   name: string;
   enabled: boolean;
+}
+
+export interface PhaseRoutingInfo {
+  workspacePath: string;
+  stagingComplete: boolean;
+  recommendedModel?: Record<string, string> | null;
 }
