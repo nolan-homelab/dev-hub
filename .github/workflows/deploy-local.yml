@@ -1,0 +1,17 @@
+name: Deploy to Mac Pro on Merge
+
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: deploy-${{ github.event.repository.name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: [self-hosted, Linux, X64]
+    steps:
+      - name: Deploy repository
+        run: /srv/scripts/deploy-repo.sh "${{ github.event.repository.name }}"
