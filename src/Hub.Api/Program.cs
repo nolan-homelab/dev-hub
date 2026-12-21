@@ -40,6 +40,19 @@ app.MapGet("/api/workspaces/diff", async (
     }
 });
 
+app.MapGet("/api/workspaces/phase-routing", ([FromQuery] string workspacePath, WorkspaceService workspaces) =>
+{
+    try
+    {
+        var routing = workspaces.GetPhaseRouting(workspacePath);
+        return routing is null ? Results.NoContent() : Results.Ok(routing);
+    }
+    catch (Exception ex) when (ex is ArgumentException or DirectoryNotFoundException)
+    {
+        return Results.BadRequest(new { error = ex.Message });
+    }
+});
+
 app.MapPost("/api/tasks/run", async (
     RunTaskRequest request,
     AgentTaskRunner runner,

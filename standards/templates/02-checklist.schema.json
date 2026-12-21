@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DevHubPhase2Checklist",
+  "type": "object",
+  "required": ["stagingComplete", "loadOnly", "recommendedModel", "edgeCasesAudited", "estimatedTokens"],
+  "properties": {
+    "stagingComplete": { "type": "boolean" },
+    "loadOnly": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "items": { "type": "string" }
+      }
+    },
+    "recommendedModel": {
+      "type": "object",
+      "additionalProperties": { "type": "string" }
+    },
+    "edgeCasesAudited": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "estimatedTokens": {
+      "type": "object",
+      "additionalProperties": { "type": "integer" }
+    },
+    "openQuestions": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

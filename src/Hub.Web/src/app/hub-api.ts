@@ -1,9 +1,11 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { map, Observable } from 'rxjs';
 import { HubConnection, HubConnectionBuilder, LogLevel } from '@microsoft/signalr';
-import { AgentEvent, RunTaskRequest, WorkspaceDiff, WorkspaceInfo } from './models';
+import { environment } from '../environments/environment';
+import { AgentEvent, PhaseRoutingInfo, RunTaskRequest, WorkspaceDiff, WorkspaceInfo } from './models';
 
-const API_BASE = 'http://localhost:5118';
+const API_BASE = environment.apiBaseUrl;
 
 @Injectable({ providedIn: 'root' })
 export class HubApi {
@@ -18,6 +20,19 @@ export class HubApi {
     return this.http.get<WorkspaceDiff>(`${API_BASE}/api/workspaces/diff`, {
       params: { workspacePath },
     });
+  }
+
+  getPhaseRouting(workspacePath: string): Observable<PhaseRoutingInfo | null> {
+    return this.http
+      .get<PhaseRoutingInfo>(`${API_BASE}/api/workspaces/phase-routing`, {
+        params: { workspacePath },
+        observe: 'response',
+      })
+      .pipe(
+        map((response: HttpResponse<PhaseRoutingInfo>) =>
+          response.status === 204 ? null : response.body,
+        ),
+      );
   }
 
   runTask(request: RunTaskRequest) {

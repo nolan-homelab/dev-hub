@@ -1,0 +1,30 @@
+services:
+  hub-api:
+    build:
+      context: .
+      dockerfile: src/Hub.Api/Dockerfile
+    container_name: dev-hub-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      ASPNETCORE_URLS: http://+:8080
+      DEV_HUB_STANDARDS_ROOT: /app/standards
+      DevHub__WorkspacesRoot: /workspaces
+      Mcp__DllPath: /app/mcp/Hub.McpServer.dll
+    volumes:
+      - ./standards:/app/standards:ro
+      - ./workspaces:/workspaces:rw
+    expose:
+      - "8080"
+
+  hub-web:
+    build:
+      context: .
+      dockerfile: src/Hub.Web/Dockerfile
+    container_name: dev-hub-web
+    restart: unless-stopped
+    depends_on:
+      - hub-api
+    ports:
+      - "127.0.0.1:4280:80"

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "constitutions": [
+    {
+      "id": "aspnet-minimal-api",
+      "title": "ASP.NET Core Minimal API",
+      "path": "constitutions/aspnet-minimal-api.md",
+      "stacks": ["api", "backend", "hub-api"],
+      "defaultFor": ["Hub.Api", "aspnet", "minimal-api"]
+    },
+    {
+      "id": "angular-signals",
+      "title": "Angular Signals SPA",
+      "path": "constitutions/angular-signals.md",
+      "stacks": ["frontend", "angular", "spa"],
+      "defaultFor": ["Hub.Web", "angular", "mission-control"]
+    },
+    {
+      "id": "dotnet-service",
+      "title": ".NET Service / Library",
+      "path": "constitutions/dotnet-service.md",
+      "stacks": ["dotnet", "mcp", "library", "worker"],
+      "defaultFor": ["Hub.McpServer", "mcp", "class-library"]
+    }
+  ]
+}

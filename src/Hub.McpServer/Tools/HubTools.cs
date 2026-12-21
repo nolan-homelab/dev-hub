@@ -1,6 +1,6 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Text;
+using System.Text.Json;
 using ModelContextProtocol.Server;
 
 namespace Hub.McpServer.Tools;
@@ -8,155 +8,61 @@ namespace Hub.McpServer.Tools;
 [McpServerToolType]
 public sealed class HubTools
 {
-    private const string StandardsPath = "/srv/dev-hub/standards/STACK.md";
-
-    [McpServerTool(Name = "GetStandards"), Description("Reads and returns the Dev Hub coding standards from STACK.md.")]
-    public async Task<string> GetStandards(CancellationToken cancellationToken)
+    [McpServerTool(Name = "GetStandards"), Description("Reads STACK.md and optional active constitution from workspace phase state.")]
+    public async Task<string> GetStandards(
+        [Description("Optional workspace path to load constitution from .dev-hub/phases/state.json.")] string? workspacePath,
+        CancellationToken cancellationToken)
     {
-        if (!File.Exists(StandardsPath))
+        try
         {
-            return $"Standards file not found: {StandardsPath}";
-        }
+            var stack = await StandardsPaths.ReadRelativeAsync(StandardsPaths.StackFileName, cancellationToken);
+            var builder = new StringBuilder();
+            builder.AppendLine(stack);
+            if (!string.IsNullOrWhiteSpace(workspacePath))
+            {
+                var state = await PhaseArtifacts.ReadStateAsync(workspacePath, cancellationToken);
+                if (!string.IsNullOrWhiteSpace(state.ConstitutionId))
+                {
+                    var constitution = await ResolveConstitutionTextAsync(state.ConstitutionId, cancellationToken);
+                    if (constitution is not null)
+                    {
+                        builder.AppendLine();
+                        builder.AppendLine("---");
+                        builder.AppendLine(constitution);
+                    }
+                }
+            }
 
-        return await File.ReadAllTextAsync(StandardsPath, cancellationToken);
+            return builder.ToString();
+        }
+        catch (Exception ex)
+        {
+            return "Standards unavailable: " + ex.Message;
+        }
     }
 
     [McpServerTool(Name = "VerifyBuild"), Description("Builds a .NET project/solution or Angular app and returns BUILD SUCCEEDED or concise compiler errors.")]
-    public async Task<string> VerifyBuild(
+    public Task<string> VerifyBuild(
         [Description("Absolute path to a .csproj, .sln, .slnx, or Angular project directory.")] string targetPath,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken) =>
+        BuildVerification.VerifyAsync(targetPath, cancellationToken);
+
+    internal static async Task<string?> ResolveConstitutionTextAsync(string constitutionId, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(targetPath))
+        var manifestPath = StandardsPaths.Combine("constitutions", "manifest.json");
+        if (!File.Exists(manifestPath)) return null;
+        await using var stream = File.OpenRead(manifestPath);
+        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+        if (!doc.RootElement.TryGetProperty("constitutions", out var list)) return null;
+        foreach (var entry in list.EnumerateArray())
         {
-            return "targetPath is required.";
+            if (!entry.TryGetProperty("id", out var idProp)) continue;
+            if (!string.Equals(idProp.GetString(), constitutionId, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!entry.TryGetProperty("path", out var pathProp)) continue;
+            var relative = pathProp.GetString();
+            if (string.IsNullOrWhiteSpace(relative)) continue;
+            return await StandardsPaths.ReadRelativeAsync(relative.Replace('\\', '/'), cancellationToken);
         }
-
-        var fullPath = Path.GetFullPath(targetPath);
-        if (!File.Exists(fullPath) && !Directory.Exists(fullPath))
-        {
-            return $"Path not found: {fullPath}";
-        }
-
-        if (TryResolveDotNetTarget(fullPath, out var dotnetTarget))
-        {
-            return await RunBuildAsync("dotnet", ["build", dotnetTarget, "--nologo", "-v", "quiet"], Path.GetDirectoryName(dotnetTarget)!, cancellationToken);
-        }
-
-        if (TryResolveAngularDirectory(fullPath, out var angularDir))
-        {
-            return await RunBuildAsync("npm", ["run", "build"], angularDir, cancellationToken);
-        }
-
-        return $"No .NET project/solution or Angular app found at {fullPath}.";
+        return null;
     }
-
-    private static bool TryResolveDotNetTarget(string fullPath, out string target)
-    {
-        target = fullPath;
-
-        if (File.Exists(fullPath) && IsDotNetTarget(fullPath))
-        {
-            return true;
-        }
-
-        if (!Directory.Exists(fullPath))
-        {
-            return false;
-        }
-
-        var solution = Directory.EnumerateFiles(fullPath, "*.sln")
-            .Concat(Directory.EnumerateFiles(fullPath, "*.slnx"))
-            .FirstOrDefault();
-        if (solution is not null)
-        {
-            target = solution;
-            return true;
-        }
-
-        var project = Directory.EnumerateFiles(fullPath, "*.csproj").FirstOrDefault();
-        if (project is not null)
-        {
-            target = project;
-            return true;
-        }
-
-        return false;
-    }
-
-    private static bool IsDotNetTarget(string path) =>
-        path.EndsWith(".csproj", StringComparison.OrdinalIgnoreCase)
-        || path.EndsWith(".sln", StringComparison.OrdinalIgnoreCase)
-        || path.EndsWith(".slnx", StringComparison.OrdinalIgnoreCase);
-
-    private static bool TryResolveAngularDirectory(string fullPath, out string directory)
-    {
-        directory = Directory.Exists(fullPath) ? fullPath : Path.GetDirectoryName(fullPath) ?? fullPath;
-        return File.Exists(Path.Combine(directory, "angular.json"))
-            || File.Exists(Path.Combine(directory, "package.json"));
-    }
-
-    private static async Task<string> RunBuildAsync(
-        string fileName,
-        IReadOnlyList<string> arguments,
-        string workingDirectory,
-        CancellationToken cancellationToken)
-    {
-        var startInfo = new ProcessStartInfo
-        {
-            FileName = fileName,
-            WorkingDirectory = workingDirectory,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            UseShellExecute = false,
-        };
-
-        foreach (var argument in arguments)
-        {
-            startInfo.ArgumentList.Add(argument);
-        }
-
-        using var process = new Process { StartInfo = startInfo };
-        var output = new StringBuilder();
-
-        process.OutputDataReceived += (_, e) =>
-        {
-            if (e.Data is not null)
-            {
-                output.AppendLine(e.Data);
-            }
-        };
-        process.ErrorDataReceived += (_, e) =>
-        {
-            if (e.Data is not null)
-            {
-                output.AppendLine(e.Data);
-            }
-        };
-
-        process.Start();
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-        await process.WaitForExitAsync(cancellationToken);
-
-        if (process.ExitCode == 0)
-        {
-            return "BUILD SUCCEEDED";
-        }
-
-        var errors = output
-            .ToString()
-            .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .Where(IsCompilerError)
-            .Take(40)
-            .ToArray();
-
-        return errors.Length == 0
-            ? $"BUILD FAILED (exit {process.ExitCode})"
-            : string.Join('\n', errors);
-    }
-
-    private static bool IsCompilerError(string line) =>
-        line.Contains("error", StringComparison.OrdinalIgnoreCase)
-        || line.Contains("ERROR", StringComparison.Ordinal)
-        || line.Contains(": error ", StringComparison.OrdinalIgnoreCase);
 }
