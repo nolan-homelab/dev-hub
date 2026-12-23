@@ -1,0 +1,26 @@
+# Tailscale HTTPS → Dev Hub (this machine only).
+# Tailscale issues certs only for names of *this* node — not odell/iphone182 (other devices).
+# Grant cert access: TS_PERMIT_CERT_UID=caddy in /etc/default/tailscaled, then restart tailscaled.
+trash-macpro6-1.tail64cb40.ts.net {
+	reverse_proxy 127.0.0.1:4280
+}
+
+# Media Debrief on the same Tailscale node name, second HTTPS port.
+# Tailscale certs cover this hostname; iPad Safari can open :8443 after Caddy reload.
+trash-macpro6-1.tail64cb40.ts.net:8443 {
+	reverse_proxy 127.0.0.1:4281
+}
+
+# Clean local LAN domains (accessible on home Wi-Fi)
+http://hub.home.arpa {
+	reverse_proxy 127.0.0.1:4280
+}
+
+http://mediadebrief.home.arpa {
+	reverse_proxy 127.0.0.1:4281
+}
+
+# Temporary LAN shortcut until home.arpa DNS is available on phones/tablets.
+http://192.168.0.120 {
+	reverse_proxy 127.0.0.1:4281
+}
